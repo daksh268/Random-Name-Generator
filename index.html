@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volleyball Auction – Player Generator</title>
+  <meta name="description"
+    content="Randomly generate players for your volleyball auction. Add names, shuffle, and reveal one by one with undo support." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+
+  <style>
+    /* ===================== RESET & TOKENS ===================== */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-900: #0a0c12;
+      --bg-800: #12151f;
+      --bg-700: #1a1e2e;
+      --bg-600: #232840;
+      --surface: #1e2235;
+      --surface-2: #252a3d;
+
+      --accent: #f7b731;
+      --accent-2: #ff6b35;
+      --accent-3: #e84393;
+      --cyan: #00d4ff;
+
+      --text-100: #f0f4ff;
+      --text-300: #a8b2d8;
+      --text-500: #5a6480;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+
+      --shadow-glow-yellow: 0 0 40px rgba(247, 183, 49, .35);
+      --shadow-glow-orange: 0 0 40px rgba(255, 107, 53, .35);
+      --transition: 0.25s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-900);
+      color: var(--text-100);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===================== ANIMATED BG ===================== */
+    .bg-orbs {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: .25;
+      animation: orb-drift 14s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 500px;
+      height: 500px;
+      background: #f7b731;
+      top: -160px;
+      left: -120px;
+      animation-delay: 0s;
+    }
+
+    .orb-2 {
+      width: 400px;
+      height: 400px;
+      background: #ff6b35;
+      bottom: -140px;
+      right: -100px;
+      animation-delay: -4s;
+    }
+
+    .orb-3 {
+      width: 300px;
+      height: 300px;
+      background: #00d4ff;
+      top: 40%;
+      left: 40%;
+      animation-delay: -8s;
+      opacity: .15;
+    }
+
+    @keyframes orb-drift {
+      from {
+        transform: translate(0, 0) scale(1);
+      }
+
+      to {
+        transform: translate(30px, 20px) scale(1.08);
+      }
+    }
+
+    /* ===================== NET LINES ===================== */
+    .net-lines {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(247, 183, 49, .04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(247, 183, 49, .04) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+
+    /* ===================== WRAPPER ===================== */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* ===================== HEADER ===================== */
+    header {
+      text-align: center;
+      padding: 40px 0 32px;
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(247, 183, 49, .12);
+      border: 1px solid rgba(247, 183, 49, .3);
+      color: var(--accent);
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 100px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(2.8rem, 8vw, 5.5rem);
+      letter-spacing: .04em;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 50%, var(--accent-3) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+    }
+
+    .header-sub {
+      color: var(--text-300);
+      font-size: .95rem;
+      margin-top: 10px;
+    }
+
+    /* ===================== LAYOUT ===================== */
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ===================== CARD ===================== */
+    .card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, .06);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      backdrop-filter: blur(10px);
+    }
+
+    .card-title {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--text-500);
+      margin-bottom: 14px;
+    }
+
+    /* ===================== TEXTAREA ===================== */
+    textarea {
+      width: 100%;
+      min-height: 200px;
+      resize: vertical;
+      background: var(--bg-700);
+      border: 1px solid rgba(255, 255, 255, .08);
+      border-radius: var(--radius-md);
+      color: var(--text-100);
+      font-family: 'Inter', sans-serif;
+      font-size: .9rem;
+      line-height: 1.7;
+      padding: 14px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    textarea:focus {
+      border-color: rgba(247, 183, 49, .5);
+      box-shadow: 0 0 0 3px rgba(247, 183, 49, .1);
+    }
+
+    textarea::placeholder {
+      color: var(--text-500);
+    }
+
+    .player-counter {
+      margin-top: 10px;
+      font-size: .8rem;
+      color: var(--text-500);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .player-counter span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ===================== MAIN STAGE ===================== */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ===================== REVEAL CARD ===================== */
+    .reveal-card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, .06);
+      border-radius: var(--radius-xl);
+      padding: 48px 32px;
+      text-align: center;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .reveal-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(247, 183, 49, .08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .player-status {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--text-500);
+      margin-bottom: 16px;
+    }
+
+    .player-status.active {
+      color: var(--accent);
+    }
+
+    /* player name */
+    #current-player-display {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(3rem, 9vw, 6rem);
+      letter-spacing: .04em;
+      line-height: 1.05;
+      background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      word-break: break-word;
+      max-width: 100%;
+      opacity: 0;
+      transform: scale(.8) translateY(20px);
+      transition: opacity .45s cubic-bezier(.22, 1, .36, 1), transform .45s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    #current-player-display.visible {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    #current-player-display.placeholder {
+      font-size: clamp(1.2rem, 4vw, 2rem);
+      color: var(--text-500);
+      background: none;
+      -webkit-text-fill-color: var(--text-500);
+      font-family: 'Inter', sans-serif;
+      font-weight: 500;
+      opacity: 1;
+      transform: none;
+    }
+
+    .ball-emoji {
+      font-size: 2.8rem;
+      margin-bottom: 12px;
+      animation: ball-bounce 2s ease-in-out infinite;
+    }
+
+    @keyframes ball-bounce {
+
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+
+    /* progress bar */
+    .progress-bar-wrap {
+      margin-top: 20px;
+      width: 100%;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: .75rem;
+      color: var(--text-500);
+      margin-bottom: 6px;
+    }
+
+    .progress-label strong {
+      color: var(--text-300);
+    }
+
+    .progress-track {
+      height: 6px;
+      background: var(--bg-700);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    #progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent));
+      border-radius: 100px;
+      width: 0%;
+      transition: width .5s cubic-bezier(.4, 0, .2, 1);
+      box-shadow: 0 0 10px rgba(247, 183, 49, .5);
+    }
+
+    /* ===================== CONTROLS ===================== */
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 28px;
+      border-radius: var(--radius-md);
+      font-family: 'Inter', sans-serif;
+      font-size: .9rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      letter-spacing: .03em;
+      transition: transform var(--transition), box-shadow var(--transition), opacity var(--transition), background var(--transition);
+      user-select: none;
+      flex: 1;
+      min-width: 110px;
+    }
+
+    .btn:active {
+      transform: scale(.96);
+    }
+
+    .btn:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    .btn:disabled:active {
+      transform: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: #0a0c12;
+      box-shadow: 0 4px 24px rgba(247, 183, 49, .3);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: var(--shadow-glow-yellow);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text-100);
+      border: 1px solid rgba(255, 255, 255, .1);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-600);
+      border-color: rgba(255, 255, 255, .2);
+      transform: translateY(-2px);
+    }
+
+    .btn-danger {
+      background: rgba(232, 67, 147, .12);
+      color: var(--accent-3);
+      border: 1px solid rgba(232, 67, 147, .25);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(232, 67, 147, .2);
+      box-shadow: 0 0 20px rgba(232, 67, 147, .2);
+      transform: translateY(-2px);
+    }
+
+    /* ===================== HISTORY ===================== */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--bg-600) transparent;
+    }
+
+    .history-list::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .history-list::-webkit-scrollbar-thumb {
+      background: var(--bg-600);
+      border-radius: 4px;
+    }
+
+    .history-empty {
+      color: var(--text-500);
+      font-size: .85rem;
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-700);
+      border: 1px solid rgba(255, 255, 255, .04);
+      animation: slide-in .3s cubic-bezier(.22, 1, .36, 1);
+      transition: background var(--transition);
+    }
+
+    .history-item:hover {
+      background: var(--bg-600);
+    }
+
+    .history-item.latest {
+      background: rgba(247, 183, 49, .08);
+      border-color: rgba(247, 183, 49, .2);
+    }
+
+    @keyframes slide-in {
+      from {
+        opacity: 0;
+        transform: translateX(-12px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .history-num {
+      font-size: .7rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 22px;
+      text-align: center;
+    }
+
+    .history-name {
+      font-size: .9rem;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .history-badge {
+      font-size: .65rem;
+      background: rgba(247, 183, 49, .18);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 100px;
+      font-weight: 700;
+      letter-spacing: .05em;
+    }
+
+    /* ===================== CONFETTI ===================== */
+    .confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      display: none;
+    }
+
+    /* ===================== TOAST ===================== */
+    .toast-wrap {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      font-size: .85rem;
+      color: var(--text-100);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .4);
+      animation: toast-in .3s cubic-bezier(.22, 1, .36, 1) forwards;
+      pointer-events: auto;
+    }
+
+    .toast.out {
+      animation: toast-out .3s cubic-bezier(.4, 0, 1, 1) forwards;
+    }
+
+    @keyframes toast-in {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes toast-out {
+      from {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      to {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+    }
+
+
+
+    /* ===================== FOOTER ===================== */
+    footer {
+      text-align: center;
+      color: var(--text-500);
+      font-size: .78rem;
+      margin-top: 48px;
+    }
+
+    footer span {
+      color: var(--accent);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Ambient orbs -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="net-lines" aria-hidden="true"></div>
+
+  <!-- Confetti canvas -->
+  <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
+
+  <!-- Toasts -->
+  <div class="toast-wrap" id="toast-wrap" aria-live="polite"></div>
+
+
+
+  <div class="wrapper">
+
+    <!-- HEADER -->
+    <header>
+      <div class="header-badge">🏐 Volleyball Auction</div>
+      <h1>Player Generator</h1>
+      <p class="header-sub">Shuffle &amp; reveal players one by one for your auction draft</p>
+    </header>
+
+    <!-- MAIN LAYOUT -->
+    <div class="layout">
+
+      <!-- LEFT: INPUT PANEL -->
+      <aside>
+        <div class="card">
+          <p class="card-title">📋 Player Roster</p>
+          <textarea id="player-input"
+            placeholder="Enter player names, one per line:&#10;&#10;Arjun Sharma&#10;Priya Mehta&#10;Rahul Verma&#10;Sneha Patel&#10;..."
+            aria-label="Player names input" spellcheck="false"></textarea>
+          <div class="player-counter">
+            <div>Names entered: <span id="name-count">0</span></div>
+            <div>Remaining: <span id="remaining-count">–</span></div>
+          </div>
+
+          <div style="margin-top:18px; display:flex; gap:10px;">
+            <button class="btn btn-danger" id="reset-btn" onclick="handleReset()" title="Reshuffle and restart">
+              ↺ Reset
+            </button>
+            <button class="btn btn-secondary" id="undo-btn" onclick="handleUndo()" title="Undo last pick" disabled>
+              ← Undo
+            </button>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div class="card" style="margin-top:20px;">
+          <p class="card-title">🏅 Selected Players</p>
+          <div class="history-list" id="history-list" aria-label="Selected players list">
+            <p class="history-empty" id="history-empty">No players selected yet</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT: STAGE -->
+      <main class="stage">
+
+        <!-- Reveal card -->
+        <div class="reveal-card">
+          <div class="ball-emoji" aria-hidden="true">🏐</div>
+          <p class="player-status" id="player-status">Waiting to start…</p>
+          <div id="current-player-display" class="placeholder" role="status" aria-live="assertive">
+            Add names &amp; press Next
+          </div>
+          <div class="progress-bar-wrap" id="progress-wrap" style="display:none;">
+            <div class="progress-label">
+              <span>Progress</span>
+              <strong id="progress-text">0 / 0</strong>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Next Player button -->
+        <button class="btn btn-primary" id="next-btn" onclick="handleNext()"
+          style="font-size:1.05rem; padding:18px 36px; letter-spacing:.06em;" aria-label="Reveal next player">
+          ⚡ Next Player
+        </button>
+
+      </main>
+    </div>
+
+    <footer>
+      JAY PRAKASH NAGAR VOLLEYBALL TOURNAMENT <span>♥</span> Made By Daksh Gurav &nbsp;·&nbsp;
+    </footer>
+  </div>
+
+  <script>
+    /* ======================================================
+       STATE
+    ====================================================== */
+    let shuffledQueue = [];   // players yet to be revealed
+    let selectedList = [];   // players already revealed (in order)
+    let undoStack = [];   // snapshots for undo
+    let isAnimating = false;
+
+    /* ======================================================
+       DOM REFS
+    ====================================================== */
+    const playerInput = document.getElementById('player-input');
+    const display = document.getElementById('current-player-display');
+    const playerStatus = document.getElementById('player-status');
+    const nextBtn = document.getElementById('next-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const undoBtn = document.getElementById('undo-btn');
+    const historyList = document.getElementById('history-list');
+    const historyEmpty = document.getElementById('history-empty');
+    const nameCountEl = document.getElementById('name-count');
+    const remainingEl = document.getElementById('remaining-count');
+    const progressWrap = document.getElementById('progress-wrap');
+    const progressFill = document.getElementById('progress-fill');
+    const progressText = document.getElementById('progress-text');
+
+
+    /* ======================================================
+       UTILITIES
+    ====================================================== */
+
+    /** Fisher-Yates shuffle (in-place) */
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /** Parse textarea into unique, non-empty names */
+    function parseNames() {
+      const raw = playerInput.value.trim();
+      if (!raw) return [];
+      const lines = raw.split('\n').map(n => n.trim()).filter(Boolean);
+      // remove duplicates (case-insensitive)
+      const seen = new Set();
+      return lines.filter(n => {
+        const key = n.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    /** Show a toast notification */
+    function showToast(msg, duration = 2800) {
+      const wrap = document.getElementById('toast-wrap');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = msg;
+      wrap.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('out');
+        setTimeout(() => toast.remove(), 350);
+      }, duration);
+    }
+
+    /* ======================================================
+       UI UPDATES
+    ====================================================== */
+
+    function updateCounters() {
+      const names = parseNames();
+      nameCountEl.textContent = names.length;
+      if (shuffledQueue.length >= 0 && selectedList.length + shuffledQueue.length > 0) {
+        const total = selectedList.length + shuffledQueue.length;
+        remainingEl.textContent = shuffledQueue.length;
+        progressWrap.style.display = 'block';
+        progressText.textContent = `${selectedList.length} / ${total}`;
+        const pct = total ? (selectedList.length / total) * 100 : 0;
+        progressFill.style.width = pct + '%';
+      } else {
+        remainingEl.textContent = '–';
+        progressWrap.style.display = 'none';
+      }
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      if (selectedList.length === 0) {
+        historyList.appendChild(historyEmpty);
+        historyEmpty.style.display = '';
+        return;
+      }
+      historyEmpty.style.display = 'none';
+
+      // render newest first
+      [...selectedList].reverse().forEach((name, idx) => {
+        const realIdx = selectedList.length - idx; // 1-based
+        const item = document.createElement('div');
+        item.className = 'history-item' + (idx === 0 ? ' latest' : '');
+        item.innerHTML = `
+        <span class="history-num">#${realIdx}</span>
+        <span class="history-name">${escHtml(name)}</span>
+        ${idx === 0 ? '<span class="history-badge">Latest</span>' : ''}
+      `;
+        historyList.appendChild(item);
+      });
+    }
+
+    function escHtml(str) {
+      const d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    function setDisplayName(name) {
+      display.classList.remove('visible', 'placeholder');
+      display.offsetWidth; // force reflow
+
+      if (name) {
+        display.textContent = name;
+        // Trigger animation
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => { display.classList.add('visible'); });
+        });
+        playerStatus.textContent = `🎯 Now Auctioning`;
+        playerStatus.className = 'player-status active';
+      } else {
+        display.textContent = 'Add names & press Next';
+        display.classList.add('placeholder');
+        playerStatus.textContent = 'Waiting to start…';
+        playerStatus.className = 'player-status';
+      }
+    }
+
+    function refreshUI() {
+      const hasNames = parseNames().length > 0;
+      const hasQueue = shuffledQueue.length > 0;
+      const hasDone = selectedList.length > 0 && shuffledQueue.length === 0;
+
+      nextBtn.disabled = !hasQueue;
+      undoBtn.disabled = undoStack.length === 0;
+      updateCounters();
+      renderHistory();
+
+      if (hasDone) {
+        launchConfetti();
+      }
+    }
+
+
+
+    /* ======================================================
+       HANDLERS
+    ====================================================== */
+
+    function handleNext() {
+      if (isAnimating || shuffledQueue.length === 0) return;
+
+      // Save state for undo
+      undoStack.push({
+        queue: [...shuffledQueue],
+        selected: [...selectedList],
+        display: display.textContent,
+        isPlaceholder: display.classList.contains('placeholder'),
+      });
+
+      isAnimating = true;
+
+      // Brief "shuffling" flash
+      display.classList.remove('visible');
+      display.classList.add('placeholder');
+      display.textContent = '…';
+
+      setTimeout(() => {
+        const name = shuffledQueue.pop();
+        selectedList.push(name);
+        setDisplayName(name);
+        refreshUI();
+        isAnimating = false;
+      }, 220);
+    }
+
+    function handleReset() {
+      const names = parseNames();
+      if (names.length === 0) {
+        showToast('⚠️ Please enter at least one player name.');
+        return;
+      }
+      shuffle(names);
+      shuffledQueue = names;
+      selectedList = [];
+      undoStack = [];
+      setDisplayName(null);
+      refreshUI();
+      showToast('🔀 Players shuffled! Ready to auction.');
+    }
+
+    function handleUndo() {
+      if (undoStack.length === 0) return;
+      const prev = undoStack.pop();
+      shuffledQueue = prev.queue;
+      selectedList = prev.selected;
+
+      if (prev.isPlaceholder) {
+        setDisplayName(null);
+      } else {
+        setDisplayName(prev.display);
+      }
+
+      refreshUI();
+      showToast('↩ Undone!', 1800);
+    }
+
+    /* ======================================================
+       TEXTAREA LIVE COUNTER
+    ====================================================== */
+    playerInput.addEventListener('input', () => {
+      nameCountEl.textContent = parseNames().length;
+    });
+
+    /* ======================================================
+       CONFETTI
+    ====================================================== */
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      canvas.style.display = 'block';
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+
+      const colors = ['#f7b731', '#ff6b35', '#e84393', '#00d4ff', '#fff'];
+      const pieces = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -200,
+        r: Math.random() * 6 + 3,
+        d: Math.random() * 120 + 60,
+        c: colors[Math.floor(Math.random() * colors.length)],
+        tilt: Math.random() * 10 - 5,
+        tiltSpeed: Math.random() * 0.1 + 0.05,
+        speed: Math.random() * 3 + 1.5,
+      }));
+
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.r, p.r * 0.4, p.tilt, 0, Math.PI * 2);
+          ctx.fillStyle = p.c;
+          ctx.fill();
+          p.y += p.speed;
+          p.tilt += p.tiltSpeed;
+          p.x += Math.sin(frame / p.d) * 1.2;
+          if (p.y > canvas.height + 20) {
+            p.y = Math.random() * -40;
+            p.x = Math.random() * canvas.width;
+          }
+        });
+        frame++;
+        if (frame < 240) requestAnimationFrame(draw);
+        else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.style.display = 'none';
+        }
+      }
+      draw();
+    }
+
+    /* ======================================================
+       KEYBOARD SHORTCUTS
+    ====================================================== */
+    document.addEventListener('keydown', e => {
+      if (e.target === playerInput) return; // don't intercept typing
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); handleNext(); }
+      if (e.key === 'ArrowLeft' || e.key === 'z') { e.preventDefault(); handleUndo(); }
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); handleReset(); }
+    });
+
+    /* ======================================================
+       INIT
+    ====================================================== */
+    updateCounters();
+  </script>
+</body>
+
+</html>
